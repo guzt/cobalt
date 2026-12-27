@@ -131,7 +131,7 @@ This document uses the terms of the specification (2.2 of the specification), am
 - **E4.7** To instantiate a guest module, the engine layer does these steps, in this order:
   1. It creates the env (E4.1).
   2. It has the engine instantiate the module, and gives it the binding functions of the import binding for the module's imports in the `cobalt_` namespaces. If the module has a start function, the engine runs it now.
-  3. It looks up the module's memory, which is the export `memory` (R14.1), and the function of every export that the export binding lists (E6.1), and keeps them in the env. If one is missing, the instantiation fails (R14.6). It fails also if the memory is shared, or 2 GiB or larger (R14.1).
+  3. It looks up the module's memory, which is the export `memory` (R14.1), and the function of every export that the export binding lists (E6.1), and keeps them in the env. If one is missing, the instantiation fails (R14.6). It fails also if the memory is shared, or 2 GiB or larger (R14.1), or if the ABI version that the export `abi_version` returns is not that of the host (R9.3).
   4. The instance is *ready*: the guest may call its imports from now on (R14.7), and host code can call its exports.
 - **E4.8** The exports are looked up once, in step 3. A raw export function looks nothing up by name (R16.30).
 - **E4.9** If a step fails, the instantiation fails: the env is destroyed, and host code never gets it. The engine layer need not compare the Wasm types of the guest module's imports and exports with those of the IDL files (R14.6).
@@ -433,10 +433,16 @@ For V8 an export is a JavaScript function. The engine layer looks it up by its n
 
 ### 11.2 What the engine generator writes
 
-For each export the engine generator defines the raw function (E6.1). The function makes an `ExportCall`, converts each argument to a JavaScript value, and ends with `Run`, for an export with no result, or with `RunI32`, `RunI64`, `RunF32` or `RunF64`, for a result of that Wasm type. The start of the code of `cobalt/wasm/gen/v8/v8_export_binding.cc`, with the first two run functions of `runtime` (4.7 of the specification):
+For each export the engine generator defines the raw function (E6.1). The function makes an `ExportCall`, converts each argument to a JavaScript value, and ends with `Run`, for an export with no result, or with `RunI32`, `RunI64`, `RunF32` or `RunF64`, for a result of that Wasm type. The start of the code of `cobalt/wasm/gen/v8/v8_export_binding.cc`, with `abi_version` and the first two run functions of `runtime` (4.7 of the specification):
 
 ```cpp
 namespace cobalt::wasm::raw {
+
+// cobalt_runtime_abi_version: [] -> [i32]
+uint32_t cobalt_runtime_abi_version(WasmEnv& env) {
+  V8WasmEnv::ExportCall call_(env, V8Export::cobalt_runtime_abi_version);
+  return call_.RunI32({});
+}
 
 // cobalt_runtime_run_v: [i32] -> []
 void cobalt_runtime_run_v(WasmEnv& env, uint32_t id) {
@@ -458,7 +464,7 @@ void cobalt_runtime_run_vi(WasmEnv& env, uint32_t id, uint32_t a0) {
 }
 ```
 
-An export that is not a run function is bound in the same way. An export without a payload has its parameters as Wasm values. An export with a payload has one Wasm parameter, the payload size. The exports of the source tree are run functions with no result, so these are `on_suspend` and `on_deep_link` of `app` (10.2 of the specification), from `v8_export_binding.cc` as it is generated with `app`:
+An export that is not a run function is bound in the same way. An export without a payload has its parameters as Wasm values. An export with a payload has one Wasm parameter, the payload size. The exports of the source tree are `abi_version` and run functions, none with a payload, so these are `on_suspend` and `on_deep_link` of `app` (10.2 of the specification), from `v8_export_binding.cc` as it is generated with `app`:
 
 ```cpp
 // cobalt_app_on_suspend: [i32] -> []
@@ -561,7 +567,7 @@ Cobalt keeps the rules of this document for the imports of the `cobalt_` namespa
 2. It creates the env, with `V8WasmEnv::Create` (E4.7, step 1). The `CobaltWasmContext` of the context owns it. If the thread has an env already, also one whose instance is dead or whose instantiation is in progress (chapter 14), `Create` gives none, and it rejects the promise with an `InvalidStateError`, whose message is "A thread has one Cobalt Wasm instance at a time, and this thread has its instance, or is instantiating it." The env that the thread has, and its instance, stay as they are.
 3. It adds the import binding to the import object, with `AddImports`: one object for each `cobalt_` namespace, with a function for each row of `GetV8Imports()` (chapter 8).
 4. It calls `WebAssembly.instantiate(source, imports)` of V8, which compiles and instantiates the module (E4.7, step 2). A start function runs here. It does not call an import of a `cobalt_` namespace (R14.7, E4.10).
-5. When V8 is done, it attaches the instance, with `Attach`: the env takes the memory, and the function of each name of `kV8ExportNames`, from the exports of the instance, keeps the instance alive from then on, and marks it ready (E4.7, steps 3 and 4). If the memory or an export is missing, it rejects the promise with a `WebAssembly.LinkError`.
+5. When V8 is done, it attaches the instance, with `Attach`: the env takes the memory, and the function of each name of `kV8ExportNames`, from the exports of the instance, keeps the instance alive from then on, and marks it ready (E4.7, steps 3 and 4). If the memory or an export is missing, or the ABI version of the module is not that of the host, it rejects the promise with a `WebAssembly.LinkError`.
 6. It resolves the promise with what V8 gave. Script gets the instance only now, so script can't call the guest before step 5.
 
 If the instantiation fails, the env is destroyed, and the promise is rejected. Script can then call `instantiate()` again on the same thread.
@@ -656,6 +662,7 @@ From `cobalt/wasm/gen/host/binding_description.json`, which the IDL generator wr
         {"name": "take", "raw_function": "cobalt_runtime_take", "params": ["i32", "i32", "i32"], "results": ["i32"], "raw_params": ["dst", "size", "capacity"]}
       ],
       "exports": [
+        {"name": "cobalt_runtime_abi_version", "raw_function": "cobalt_runtime_abi_version", "params": [], "results": ["i32"], "raw_params": []},
         {"name": "cobalt_runtime_run_v", "raw_function": "cobalt_runtime_run_v", "params": ["i32"], "results": [], "raw_params": ["id"]},
         {"name": "cobalt_runtime_run_vi", "raw_function": "cobalt_runtime_run_vi", "params": ["i32", "i32"], "results": [], "raw_params": ["id", "a0"]},
         {"name": "cobalt_runtime_run_vii", "raw_function": "cobalt_runtime_run_vii", "params": ["i32", "i32", "i32"], "results": [], "raw_params": ["id", "a0", "a1"]},
@@ -717,7 +724,7 @@ The files of the host side, and who writes each. The paths are those of the `#in
 | `third_party/blink/renderer/modules/cobalt/wasm/` | the engine layer in Blink: `CobaltWebAssembly` (`cobalt_web_assembly.idl`, `.h`, `.cc`), and the owner of the env of a context (`cobalt_wasm_context.h`, `.cc`) | hand | Part IV |
 | `v8/include/v8-wasm.h`, `v8/src/api/api.cc` | a patch for V8: `WasmMemoryObject::IsAtMaximum()` | hand | chapter 9 |
 
-The code depends in one direction: Blink on `cobalt/wasm/v8`, that on `cobalt/wasm/host/core`, and the generated files of `gen/host/` on `cobalt/wasm/host/core`; those of `gen/v8/` on `cobalt/wasm/v8`, on `cobalt/wasm/host/core` and on `gen/host/`. Three hand-written parts each include one generated header: `cobalt/wasm/host/core` includes `runtime_raw.h`, `cobalt/wasm/v8` includes `v8_binding_table.h`, and Blink includes `runtime_host.h` of `gen/host/`, for the version of the ABI (chapter 12). Everything under `cobalt/wasm` is in the namespace `cobalt::wasm`.
+The code depends in one direction: Blink on `cobalt/wasm/v8`, that on `cobalt/wasm/host/core`, and the generated files of `gen/host/` on `cobalt/wasm/host/core`; those of `gen/v8/` on `cobalt/wasm/v8`, on `cobalt/wasm/host/core` and on `gen/host/`. Three hand-written parts include generated headers: `cobalt/wasm/host/core` includes `runtime_raw.h`, `cobalt/wasm/v8` includes `v8_binding_table.h`, and `runtime_raw.h` and `runtime_host.h` to compare the versions of the ABI, and Blink includes `runtime_host.h` of `gen/host/`, for the version of the ABI (chapter 12). Everything under `cobalt/wasm` is in the namespace `cobalt::wasm`.
 
 What a generator has to know of the paths:
 

@@ -57,7 +57,7 @@ The page shows a line for each case, and `PASS` when every case is ok, or
 `wasm-fetch-demo:`:
 
 ```
-the Cobalt Wasm ABI of the host is 0.1
+the Cobalt Wasm ABI of the host is 0.2
 the origin of the page is http://127.0.0.1:8000, and the other origin is http://127.0.0.1:8001
 ok: a body of 300,000 bytes that comes in pieces, read 1,000 bytes at a time: the ReadableCallback ran 7 times
 ok: a chunked body of 100,000 bytes, read into a large buffer: the ReadableCallback ran 3 times
