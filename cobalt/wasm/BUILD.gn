@@ -51,6 +51,8 @@ source_set("host") {
     "host/network/fetch.h",
     "host/network/fetch_backend.h",
     "host/network/fetch_host.cc",
+    "host/system/page_visibility_watch.cc",
+    "host/system/page_visibility_watch.h",
     "host/system/system_host.cc",
     "host/system/timer.cc",
     "host/system/timer.h",
@@ -83,14 +85,19 @@ source_set("v8") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "v8/v8_wasm_env_unittest.cc" ]
+  sources = [
+    "host/system/page_visibility_watch_unittest.cc",
+    "v8/v8_wasm_env_unittest.cc",
+  ]
 
   deps = [
     ":host",
     ":v8",
     "//base",
+    "//base/test:test_support",
     "//gin",
     "//gin:gin_test",
+    "//testing/gmock",
     "//testing/gtest",
     "//v8",
   ]

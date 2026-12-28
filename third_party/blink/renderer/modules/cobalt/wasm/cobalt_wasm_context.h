@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/scheduler/public/frame_or_worker_scheduler.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-promise.h"
@@ -72,8 +73,14 @@ class MODULES_EXPORT CobaltWasmContext final
   void Trace(Visitor* visitor) const override;
 
  private:
+  void OnSchedulingLifecycleStateChanged(
+      scheduler::SchedulingLifecycleState state);
+
   std::unique_ptr<cobalt::wasm::V8WasmEnv> env_;
   TraceWrapperV8Reference<v8::Promise::Resolver> fault_resolver_;
+  // Tells `env_` when the page is hidden or visible.
+  std::unique_ptr<FrameOrWorkerScheduler::LifecycleObserverHandle>
+      page_visibility_observer_;
 };
 
 }  // namespace blink

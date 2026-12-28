@@ -24,7 +24,7 @@
 // The version of the ABI. Every change of an IDL file that an older module or
 // an older host can't work with raises it.
 pub const COBALT_RUNTIME_ABI_VERSION_MAJOR: u32 = 0;
-pub const COBALT_RUNTIME_ABI_VERSION_MINOR: u32 = 2;
+pub const COBALT_RUNTIME_ABI_VERSION_MINOR: u32 = 3;
 
 // Maximum number of callback parameters passed directly as Wasm values.
 pub const COBALT_RUNTIME_MAX_CALLBACK_PARAMS: u32 = 5;

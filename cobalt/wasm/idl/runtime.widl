@@ -19,7 +19,7 @@ interface runtime {
 // The version of the ABI. Every change of an IDL file that an older module or
 // an older host can't work with raises it.
 const uint32_t ABI_VERSION_MAJOR = 0;
-const uint32_t ABI_VERSION_MINOR = 2;
+const uint32_t ABI_VERSION_MINOR = 3;
 
 // Maximum number of callback parameters passed directly as Wasm values.
 const uint32_t MAX_CALLBACK_PARAMS = 5;

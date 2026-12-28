@@ -25,6 +25,8 @@
 #include "third_party/blink/renderer/modules/cobalt/wasm/wasm_fetch_backend.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 
@@ -81,6 +83,11 @@ cobalt::wasm::V8WasmEnv* CobaltWasmContext::CreateEnv(
   }
   DCHECK(!env_);
   env_ = std::move(env);
+  // Calls back at once with the current state, and then on each change.
+  page_visibility_observer_ = context->GetScheduler()->AddLifecycleObserver(
+      FrameOrWorkerScheduler::ObserverType::kWorkerScheduler,
+      WTF::BindRepeating(&CobaltWasmContext::OnSchedulingLifecycleStateChanged,
+                         WrapWeakPersistent(this)));
   return env_.get();
 }
 
@@ -99,12 +106,22 @@ v8::MaybeLocal<v8::Promise::Resolver> CobaltWasmContext::FaultResolver(
 }
 
 void CobaltWasmContext::DestroyEnv() {
+  page_visibility_observer_.reset();
   // Move out before destroying so `env_` is already null during env teardown.
   std::unique_ptr<cobalt::wasm::V8WasmEnv> env = std::move(env_);
 }
 
 void CobaltWasmContext::ContextDestroyed() {
   DestroyEnv();
+}
+
+void CobaltWasmContext::OnSchedulingLifecycleStateChanged(
+    scheduler::SchedulingLifecycleState state) {
+  // The other states, hidden, throttled and stopped, are of a hidden page.
+  if (env_) {
+    env_->SetPageVisible(state ==
+                         scheduler::SchedulingLifecycleState::kNotThrottled);
+  }
 }
 
 void CobaltWasmContext::Trace(Visitor* visitor) const {
