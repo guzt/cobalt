@@ -60,7 +60,7 @@
             {% endif %}
             android:debuggable="{{ debuggable }}"
             android:enableOnBackInvokedCallback="true"
-            android:label="{% block application_label %}Cobalt Shell{% endblock %}">
+            android:label="Cobalt Wasm test">
         {% if debuggable == 'true' %}
         <profileable android:shell="true" android:enabled="true" />
         {% endif %}
@@ -84,19 +84,6 @@
               <category android:name="android.intent.category.LAUNCHER"/>
               <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
               <category android:name="android.intent.category.DEFAULT"/>
-            </intent-filter>
-            <intent-filter>
-              <action android:name="android.intent.action.VIEW"/>
-              <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/>
-              <category android:name="android.intent.category.DEFAULT"/>
-              <category android:name="android.intent.category.BROWSABLE"/>
-              <data android:scheme="http"/>
-              <data android:scheme="https"/>
-              <data android:host="youtube.com"/>
-              <data android:host="www.youtube.com"/>
-              <data android:host="m.youtube.com"/>
-              <data android:host="youtu.be"/>
-              <data android:pathPattern=".*"/>
             </intent-filter>
         </activity>
         {% endblock %}
